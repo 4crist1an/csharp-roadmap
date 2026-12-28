@@ -235,7 +235,7 @@
   button.disabled=true;button.title=location.protocol==='file:'?roadmapText('Вход доступен на опубликованном сайте'):roadmapText('Не настроен Firebase');setStatus(roadmapText('Локально'));return;
  }
  button.disabled=true;setStatus(roadmapText('Подключение…'));
- import('./vendor/firebase-sdk.js').then(firebaseSdk=>{
+ import('./vendor/firebase-sdk.js?v=20261228-2').then(firebaseSdk=>{
   sdk=firebaseSdk;
   const app=sdk.initializeApp(config);auth=sdk.getAuth(app);db=sdk.getFirestore(app);
   button.disabled=false;sdk.onAuthStateChanged(auth,next=>enterAccount(next).catch(error=>{console.warn('Account startup:',error);setStatus(roadmapText('Ошибка входа'),true);}));
