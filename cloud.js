@@ -3,7 +3,7 @@
 (() => {
  const config=window.ROADMAP_FIREBASE_CONFIG;
  const button=$('accountLogin'),logout=$('accountLogout'),indicator=$('accountStatus');
- let sdk,auth,db,user=null,ready=false,baseline=new Map(),guestState=null,unsubscribeItems=null,unsubscribeFiles=null;
+ let sdk,auth,db,user=null,ready=false,baseline=new Map(),guestState=null,guestFiles=[],unsubscribeItems=null,unsubscribeFiles=null;
  let epoch=0,timer=null,flushPromise=null,fileQueue=Promise.resolve(),applying=false;
  const cacheKey=uid=>'csharp-roadmap-account-v2:'+uid;
  const itemRef=(uid,id)=>sdk.doc(db,'users',uid,'items',id);
@@ -97,7 +97,7 @@
   },error=>{console.warn('Roadmap state:',error.code);setStatus('Нет связи с облаком',true);});
  }
  function setAccountUi(){
-  button.hidden=!!user;logout.hidden=!user;
+  button.hidden=!!user;logout.hidden=!user;$('accountMigrate').hidden=!user||(!guestState?.size&&!guestFiles.length);
   $('accountName').hidden=!user;$('accountName').textContent=user?.displayName||user?.email||'Google';
   $('accountName').title=user?.email||'';
  }
@@ -110,7 +110,7 @@
    if(user){snapshotCache();user=null;storageScope='guest';if(guestState)applyMap(guestState,false);attachments=attachmentDb?await dbRead():[];selectedPersonalNote=null;renderInk();refresh();}
    setAccountUi();setStatus('Локально');return;
   }
-  if(!user)guestState=stateMap();
+  if(!user){guestState=stateMap();guestFiles=[...attachments];}else snapshotCache();
   user=next;storageScope='account:'+next.uid;setAccountUi();setStatus('Загрузка…');
   const cache=readCache(next.uid);
   baseline=cache?.baseline||new Map();applyMap(cache?.items||new Map(),false);
@@ -171,7 +171,7 @@
    for(const id of deleteIds)await removeFile(uid,id);
    if(version===epoch)setStatus('Синхронизировано');
   };
-  const pending=fileQueue.then(job,job);fileQueue=pending.catch(()=>{});return pending;
+  const pending=fileQueue.then(job,job);fileQueue=pending.catch(()=>{if(version===epoch)setStatus('Ошибка сохранения файлов',true);});return pending;
  }
  async function downloadFile(uid,id,f){
   const parts=[];
@@ -204,6 +204,19 @@
    const pending=fileQueue.then(job,job);fileQueue=pending.catch(error=>{console.warn('Roadmap files:',error.code||error.message);setStatus('Ошибка синхронизации файлов',true);});
   },()=>setStatus('Нет связи с файлами',true));
  }
+ $('accountMigrate').onclick=async()=>{
+  if(!user||!ready||!confirm('Перенести локальный прогресс, заметки и вложения в текущий Google-аккаунт? Существующие записи аккаунта сохранят приоритет.'))return;
+  $('accountMigrate').disabled=true;
+  try{
+   const merged=stateMap();for(const [id,item] of guestState||[])if(!merged.has(id))merged.set(id,item);
+   applyMap(merged);schedule();
+   const existingIds=new Set(attachments.map(f=>f.id));
+   const records=guestFiles.filter(f=>!existingIds.has(f.id)&&validOwner(f.owner,personal.notes)).map(f=>({...f}));
+   if(records.length){await dbWrite(records);attachments=Array.from(new Map([...attachments,...records].map(f=>[f.id,f])).values());refreshAttachmentList();renderPersonalNodes();}
+   await flush();toast('Локальные данные перенесены в аккаунт');$('accountMigrate').hidden=true;
+  }catch(error){toast(error.message?.includes('10 МБ')?error.message:'Не удалось перенести все данные.',true);}
+  finally{$('accountMigrate').disabled=false;}
+ };
  window.roadmapCloud={active:()=>!!user,onStateChanged:schedule,syncFileChanges,maxFileSize:MAX_FILE,flush,waitFiles:()=>fileQueue};
  logout.onclick=async()=>{
   logout.disabled=true;
@@ -222,9 +235,8 @@
   button.disabled=true;button.title=location.protocol==='file:'?'Вход доступен на опубликованном сайте':'Не настроен Firebase';setStatus('Локально');return;
  }
  button.disabled=true;setStatus('Подключение…');
- const base='https://www.gstatic.com/firebasejs/13.5.1/';
- Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]).then(([appSdk,authSdk,dbSdk])=>{
-  sdk={...appSdk,...authSdk,...dbSdk};
+ import('./vendor/firebase-sdk.js').then(firebaseSdk=>{
+  sdk=firebaseSdk;
   const app=sdk.initializeApp(config);auth=sdk.getAuth(app);db=sdk.getFirestore(app);
   button.disabled=false;sdk.onAuthStateChanged(auth,next=>enterAccount(next).catch(error=>{console.warn('Account startup:',error);setStatus('Ошибка входа',true);}));
  }).catch(error=>{console.warn('Firebase SDK:',error);setStatus('Google недоступен',true);button.disabled=true;});

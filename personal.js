@@ -27,15 +27,16 @@ function openAttachmentDb(){
   request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error('Хранилище занято'));
  });
 }
-function storageFileId(id){return storageScope==='guest'?id:storageScope+':'+id;}
+function storageFileId(id,scope=storageScope){return scope==='guest'?id:scope+':'+id;}
 async function dbWrite(records,deleteIds=[],localOnly=false){
  if(!attachmentDb)throw Error('Хранилище вложений недоступно');
- if(!localOnly&&window.roadmapCloud?.active())await window.roadmapCloud.syncFileChanges(records,deleteIds);
  const scope=storageScope;
+ if(!localOnly&&window.roadmapCloud?.active())await window.roadmapCloud.syncFileChanges(records,deleteIds);
+ if(storageScope!==scope)throw Error('Аккаунт изменился');
  return new Promise((resolve,reject)=>{
   const tx=attachmentDb.transaction('files','readwrite'),store=tx.objectStore('files');
-  records.forEach(record=>store.put({...record,id:storageFileId(record.id),fileId:record.id,scope}));
-  deleteIds.forEach(id=>store.delete(storageFileId(id)));
+  records.forEach(record=>store.put({...record,id:storageFileId(record.id,scope),fileId:record.id,scope}));
+  deleteIds.forEach(id=>store.delete(storageFileId(id,scope)));
   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Отмена записи'));
  });
 }
