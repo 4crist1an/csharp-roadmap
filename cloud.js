@@ -44,7 +44,7 @@
  function snapshotCache(){
   if(!user)return;
   try{localStorage.setItem(cacheKey(user.uid),JSON.stringify({items:[...stateMap()],baseline:[...baseline]}));}
-  catch{setStatus('Локальный кеш заполнен',true);}
+  catch{setStatus(roadmapText('Локальный кеш заполнен'),true);}
  }
  function readCache(uid){
   try{const c=JSON.parse(localStorage.getItem(cacheKey(uid))||'null');return c?{items:new Map(c.items),baseline:new Map(c.baseline)}:null;}catch{return null;}
@@ -57,18 +57,18 @@
   baseline=incoming;
   if(changedKeys(current,merged).size)applyMap(merged);
   snapshotCache();
-  if(dirty.size)schedule();else setStatus('Синхронизировано');
+  if(dirty.size)schedule();else setStatus(roadmapText('Синхронизировано'));
  }
  function schedule(){
   if(!user||applying)return;snapshotCache();clearTimeout(timer);
-  if(ready){setStatus('Сохранение…');timer=setTimeout(()=>flush().catch(()=>{}),1400);}
+  if(ready){setStatus(roadmapText('Сохранение…'));timer=setTimeout(()=>flush().catch(()=>{}),1400);}
  }
  async function flush(){
   if(!user||!ready||applying)return;
   if(flushPromise){await flushPromise;if(changedKeys(stateMap(),baseline).size)return flush();return;}
   clearTimeout(timer);
   const uid=user.uid,version=epoch,current=stateMap(),keys=[...changedKeys(current,baseline)];
-  if(!keys.length){setStatus('Синхронизировано');return;}
+  if(!keys.length){setStatus(roadmapText('Синхронизировано'));return;}
   const work=(async()=>{
    try{
     for(let i=0;i<keys.length;i+=200){
@@ -76,15 +76,15 @@
      const batch=sdk.writeBatch(db),part=keys.slice(i,i+200);
      for(const key of part){
       const record=current.get(key),ref=itemRef(uid,key);
-      if(record){if(new Blob([record.value]).size>700000)throw Error('Слишком большая заметка или рисунок');batch.set(ref,{...record,updatedAt:sdk.serverTimestamp()});}
+      if(record){if(new Blob([record.value]).size>700000)throw Error(roadmapText('Слишком большая заметка или рисунок'));batch.set(ref,{...record,updatedAt:sdk.serverTimestamp()});}
       else batch.delete(ref);
      }
      await batch.commit();
      if(epoch!==version)return;
      for(const key of part){if(current.has(key))baseline.set(key,current.get(key));else baseline.delete(key);}
     }
-    snapshotCache();setStatus('Синхронизировано');
-   }catch(error){console.warn('Roadmap sync:',error.code||error.message);snapshotCache();setStatus('Не синхронизировано',true);throw error;}
+    snapshotCache();setStatus(roadmapText('Синхронизировано'));
+   }catch(error){console.warn('Roadmap sync:',error.code||error.message);snapshotCache();setStatus(roadmapText('Не синхронизировано'),true);throw error;}
   })();
   flushPromise=work;
   try{await work;}finally{if(flushPromise===work)flushPromise=null;}
@@ -94,7 +94,7 @@
   unsubscribeItems=sdk.onSnapshot(itemCollection(uid),{includeMetadataChanges:true},snap=>{
    if(epoch!==version||snap.metadata.hasPendingWrites||snap.metadata.fromCache)return;
    mergeRemote(remoteMap(snap));
-  },error=>{console.warn('Roadmap state:',error.code);setStatus('Нет связи с облаком',true);});
+  },error=>{console.warn('Roadmap state:',error.code);setStatus(roadmapText('Нет связи с облаком'),true);});
  }
  function setAccountUi(){
   button.hidden=!!user;logout.hidden=!user;$('accountMigrate').hidden=!user||(!guestState?.size&&!guestFiles.length);
@@ -108,10 +108,10 @@
   if(epoch!==version)return;
   if(!next){
    if(user){snapshotCache();user=null;storageScope='guest';if(guestState)applyMap(guestState,false);attachments=attachmentDb?await dbRead():[];selectedPersonalNote=null;renderInk();refresh();}
-   setAccountUi();setStatus('Локально');return;
+   setAccountUi();setStatus(roadmapText('Локально'));return;
   }
   if(!user){guestState=stateMap();guestFiles=[...attachments];}else snapshotCache();
-  user=next;storageScope='account:'+next.uid;setAccountUi();setStatus('Загрузка…');
+  user=next;storageScope='account:'+next.uid;setAccountUi();setStatus(roadmapText('Загрузка…'));
   const cache=readCache(next.uid);
   baseline=cache?.baseline||new Map();applyMap(cache?.items||new Map(),false);
   attachments=attachmentDb?await dbRead():[];selectedPersonalNote=null;renderInk();refresh();
@@ -122,7 +122,7 @@
    if(changedKeys(stateMap(),baseline).size)schedule();
   }catch(error){
    if(epoch!==version)return;
-   ready=true;setStatus('Нет связи с облаком',true);attachItemListener(next.uid,version);attachFileListener(next.uid,version);
+   ready=true;setStatus(roadmapText('Нет связи с облаком'),true);attachItemListener(next.uid,version);attachFileListener(next.uid,version);
    if(changedKeys(stateMap(),baseline).size)schedule();
   }
  }
@@ -137,8 +137,8 @@
   }
  }
  async function uploadFile(uid,f){
-  if(!(f.blob instanceof Blob))throw Error('Файл недоступен');
-  if(f.blob.size>MAX_FILE)throw Error('Для облака размер одного файла до 10 МБ');
+  if(!(f.blob instanceof Blob))throw Error(roadmapText('Файл недоступен'));
+  if(f.blob.size>MAX_FILE)throw Error(roadmapText('Для облака размер одного файла до 10 МБ'));
   const ref=fileRef(uid,f.id),previous=await sdk.getDoc(ref),old=previous.exists()?previous.data():null;
   const rev=uidSafe(),count=Math.max(1,Math.ceil(f.blob.size/CHUNK));let uploaded=0;
   try{
@@ -165,22 +165,22 @@
   if(!user)return;
   const uid=user.uid,version=epoch;
   const job=async()=>{
-   if(version!==epoch)throw Error('Аккаунт изменился');
-   setStatus('Сохранение файлов…');
+   if(version!==epoch)throw Error(roadmapText('Аккаунт изменился'));
+   setStatus(roadmapText('Сохранение файлов…'));
    for(const f of records)await uploadFile(uid,f);
    for(const id of deleteIds)await removeFile(uid,id);
-   if(version===epoch)setStatus('Синхронизировано');
+   if(version===epoch)setStatus(roadmapText('Синхронизировано'));
   };
-  const pending=fileQueue.then(job,job);fileQueue=pending.catch(()=>{if(version===epoch)setStatus('Ошибка сохранения файлов',true);});return pending;
+  const pending=fileQueue.then(job,job);fileQueue=pending.catch(()=>{if(version===epoch)setStatus(roadmapText('Ошибка сохранения файлов'),true);});return pending;
  }
  async function downloadFile(uid,id,f){
   const parts=[];
   for(let offset=0;offset<f.count;offset+=10){
    const docs=await Promise.all(Array.from({length:Math.min(10,f.count-offset)},(_,j)=>sdk.getDoc(chunkRef(uid,id,f.rev,offset+j))));
-   for(const snap of docs){if(!snap.exists())throw Error('Часть файла отсутствует');parts.push(Uint8Array.from(atob(snap.data().content),c=>c.charCodeAt(0)));}
+   for(const snap of docs){if(!snap.exists())throw Error(roadmapText('Часть файла отсутствует'));parts.push(Uint8Array.from(atob(snap.data().content),c=>c.charCodeAt(0)));}
   }
   const blob=new Blob(parts,{type:f.type||'application/octet-stream'});
-  if(blob.size!==f.size)throw Error('Размер файла не совпадает');
+  if(blob.size!==f.size)throw Error(roadmapText('Размер файла не совпадает'));
   return {id,owner:f.owner,name:f.name,size:f.size,type:f.type,created:f.created,cloudRev:f.rev,blob};
  }
  function attachFileListener(uid,version){
@@ -201,11 +201,11 @@
     if(epoch!==version)return;
     attachments=fresh;refreshAttachmentList();renderPersonalNodes();
    };
-   const pending=fileQueue.then(job,job);fileQueue=pending.catch(error=>{console.warn('Roadmap files:',error.code||error.message);setStatus('Ошибка синхронизации файлов',true);});
-  },()=>setStatus('Нет связи с файлами',true));
+   const pending=fileQueue.then(job,job);fileQueue=pending.catch(error=>{console.warn('Roadmap files:',error.code||error.message);setStatus(roadmapText('Ошибка синхронизации файлов'),true);});
+  },()=>setStatus(roadmapText('Нет связи с файлами'),true));
  }
  $('accountMigrate').onclick=async()=>{
-  if(!user||!ready||!confirm('Перенести локальный прогресс, заметки и вложения в текущий Google-аккаунт? Существующие записи аккаунта сохранят приоритет.'))return;
+  if(!user||!ready||!confirm(roadmapText('Перенести локальный прогресс, заметки и вложения в текущий Google-аккаунт? Существующие записи аккаунта сохранят приоритет.')))return;
   $('accountMigrate').disabled=true;
   try{
    const merged=stateMap();for(const [id,item] of guestState||[])if(!merged.has(id))merged.set(id,item);
@@ -213,31 +213,31 @@
    const existingIds=new Set(attachments.map(f=>f.id));
    const records=guestFiles.filter(f=>!existingIds.has(f.id)&&validOwner(f.owner,personal.notes)).map(f=>({...f}));
    if(records.length){await dbWrite(records);attachments=Array.from(new Map([...attachments,...records].map(f=>[f.id,f])).values());refreshAttachmentList();renderPersonalNodes();}
-   await flush();toast('Локальные данные перенесены в аккаунт');$('accountMigrate').hidden=true;
-  }catch(error){toast(error.message?.includes('10 МБ')?error.message:'Не удалось перенести все данные.',true);}
+   await flush();toast(roadmapText('Локальные данные перенесены в аккаунт'));$('accountMigrate').hidden=true;
+  }catch(error){toast(error.message?.includes(roadmapText('10 МБ'))?error.message:roadmapText('Не удалось перенести все данные.'),true);}
   finally{$('accountMigrate').disabled=false;}
  };
  window.roadmapCloud={active:()=>!!user,onStateChanged:schedule,syncFileChanges,maxFileSize:MAX_FILE,flush,waitFiles:()=>fileQueue};
  logout.onclick=async()=>{
   logout.disabled=true;
   try{await Promise.race([Promise.all([flush().catch(()=>{}),fileQueue]),new Promise(resolve=>setTimeout(resolve,4000))]);await sdk.signOut(auth);}
-  catch{toast('Не удалось выйти из аккаунта.',true);}finally{logout.disabled=false;}
+  catch{toast(roadmapText('Не удалось выйти из аккаунта.'),true);}finally{logout.disabled=false;}
  };
  button.onclick=async()=>{
-  if(!sdk){toast('Вход ещё не готов.',true);return;}
+  if(!sdk){toast(roadmapText('Вход ещё не готов.'),true);return;}
   button.disabled=true;
   try{await sdk.signInWithPopup(auth,new sdk.GoogleAuthProvider());}
-  catch(error){console.warn('Google sign-in:',error.code);toast('Не удалось войти через Google: '+(error.code||'ошибка'),true);}
+  catch(error){console.warn('Google sign-in:',error.code);toast(roadmapText('Не удалось войти через Google: ')+(error.code||roadmapText('ошибка')),true);}
   finally{button.disabled=false;}
  };
  window.addEventListener('online',()=>{if(user)schedule();});
  if(!config?.apiKey||location.protocol==='file:'){
-  button.disabled=true;button.title=location.protocol==='file:'?'Вход доступен на опубликованном сайте':'Не настроен Firebase';setStatus('Локально');return;
+  button.disabled=true;button.title=location.protocol==='file:'?roadmapText('Вход доступен на опубликованном сайте'):roadmapText('Не настроен Firebase');setStatus(roadmapText('Локально'));return;
  }
- button.disabled=true;setStatus('Подключение…');
+ button.disabled=true;setStatus(roadmapText('Подключение…'));
  import('./vendor/firebase-sdk.js').then(firebaseSdk=>{
   sdk=firebaseSdk;
   const app=sdk.initializeApp(config);auth=sdk.getAuth(app);db=sdk.getFirestore(app);
-  button.disabled=false;sdk.onAuthStateChanged(auth,next=>enterAccount(next).catch(error=>{console.warn('Account startup:',error);setStatus('Ошибка входа',true);}));
- }).catch(error=>{console.warn('Firebase SDK:',error);setStatus('Google недоступен',true);button.disabled=true;});
+  button.disabled=false;sdk.onAuthStateChanged(auth,next=>enterAccount(next).catch(error=>{console.warn('Account startup:',error);setStatus(roadmapText('Ошибка входа'),true);}));
+ }).catch(error=>{console.warn('Firebase SDK:',error);setStatus(roadmapText('Google недоступен'),true);button.disabled=true;});
 })();

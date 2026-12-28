@@ -17,27 +17,27 @@ function toast(message,error=false){
 }
 function savePersonal(){
  if(window.roadmapCloud?.active()){window.roadmapCloud.onStateChanged();return true;}
- try{localStorage.setItem(personalKey,JSON.stringify(personal));return true;}catch{toast('Не удалось сохранить личные данные. Освободи место в браузере или экспортируй резервную копию.',true);return false;}
+ try{localStorage.setItem(personalKey,JSON.stringify(personal));return true;}catch{toast(roadmapText('Не удалось сохранить личные данные. Освободи место в браузере или экспортируй резервную копию.'),true);return false;}
 }
 function openAttachmentDb(){
  return new Promise((resolve,reject)=>{
-  if(!globalThis.indexedDB){reject(Error('IndexedDB недоступна'));return;}
+  if(!globalThis.indexedDB){reject(Error(roadmapText('IndexedDB недоступна')));return;}
   const request=indexedDB.open('csharp-roadmap-attachments',1);
   request.onupgradeneeded=()=>{const store=request.result.createObjectStore('files',{keyPath:'id'});store.createIndex('owner','owner');};
-  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error('Хранилище занято'));
+  request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error(roadmapText('Хранилище занято')));
  });
 }
 function storageFileId(id,scope=storageScope){return scope==='guest'?id:scope+':'+id;}
 async function dbWrite(records,deleteIds=[],localOnly=false){
- if(!attachmentDb)throw Error('Хранилище вложений недоступно');
+ if(!attachmentDb)throw Error(roadmapText('Хранилище вложений недоступно'));
  const scope=storageScope;
  if(!localOnly&&window.roadmapCloud?.active())await window.roadmapCloud.syncFileChanges(records,deleteIds);
- if(storageScope!==scope)throw Error('Аккаунт изменился');
+ if(storageScope!==scope)throw Error(roadmapText('Аккаунт изменился'));
  return new Promise((resolve,reject)=>{
   const tx=attachmentDb.transaction('files','readwrite'),store=tx.objectStore('files');
   records.forEach(record=>store.put({...record,id:storageFileId(record.id,scope),fileId:record.id,scope}));
   deleteIds.forEach(id=>store.delete(storageFileId(id,scope)));
-  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('Отмена записи'));
+  tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error(roadmapText('Отмена записи')));
  });
 }
 function dbRead(){
@@ -50,7 +50,7 @@ function dbRead(){
 }
 async function initializePersonal(){
  try{attachmentDb=await openAttachmentDb();attachments=await dbRead();}
- catch(error){attachmentError=error;toast('Вложения недоступны в этом браузере. Заметки и рисунки сохраняются отдельно.',true);}
+ catch(error){attachmentError=error;toast(roadmapText('Вложения недоступны в этом браузере. Заметки и рисунки сохраняются отдельно.'),true);}
  renderPersonalNodes();renderInk();renderPersonalNav();refreshAttachmentList();
 }
 function ownerFiles(owner){return attachments.filter(f=>f.owner===owner);}
@@ -59,7 +59,7 @@ function journal(owner){
  if(!personal.journals[owner])personal.journals[owner]={text:'',links:''};
  return personal.journals[owner];
 }
-function sizeLabel(size){return size>=1048576?(size/1048576).toFixed(1)+' МБ':size>=1024?Math.round(size/1024)+' КБ':size+' Б';}
+function sizeLabel(size){return size>=1048576?(size/1048576).toFixed(1)+roadmapText(' МБ'):size>=1024?Math.round(size/1024)+roadmapText(' КБ'):size+roadmapText(' Б');}
 function safeLinks(text){
  return String(text||'').split(/\r?\n/).map(line=>line.trim()).filter(line=>{
   try{const u=new URL(line);return u.protocol==='https:'||u.protocol==='http:';}catch{return false;}
@@ -67,11 +67,11 @@ function safeLinks(text){
 }
 function attachmentsMarkup(owner){
  const rows=ownerFiles(owner);
- return (window.roadmapCloud?.active()?'<p class="personal-empty">Облако: до 10 МБ на файл.</p>':'')+(attachmentError?'<p class="personal-warning">Вложения недоступны в этом браузере.</p>':'')+(rows.length?rows.map(f=>'<div class="attachment-row"><button data-download="'+esc(f.id)+'" title="'+esc(f.name)+'"><span>▤ '+esc(f.name)+'</span><small>'+sizeLabel(f.size)+'</small></button><button class="attachment-delete" data-remove-file="'+esc(f.id)+'" aria-label="Удалить вложение">×</button></div>').join(''):'<p class="personal-empty">Файлов пока нет.</p>');
+ return (window.roadmapCloud?.active()?roadmapText('<p class="personal-empty">Облако: до 10 МБ на файл.</p>'):'')+(attachmentError?roadmapText('<p class="personal-warning">Вложения недоступны в этом браузере.</p>'):'')+(rows.length?rows.map(f=>'<div class="attachment-row"><button data-download="'+esc(f.id)+'" title="'+esc(f.name)+'"><span>▤ '+esc(f.name)+'</span><small>'+sizeLabel(f.size)+'</small></button><button class="attachment-delete" data-remove-file="'+esc(f.id)+roadmapText('" aria-label="Удалить вложение">×</button></div>')).join(''):roadmapText('<p class="personal-empty">Файлов пока нет.</p>'));
 }
 function personalPanel(owner,showText=true){
  const j=personal.journals[owner]||{text:'',links:''};
- return '<'+(showText?'details':'section')+' class="personal-panel" data-owner="'+esc(owner)+'" '+(showText&&expandedPersonalOwners.has(owner)?'open':'')+'>'+(showText?'<summary>✎ Мои заметки и файлы</summary>':'<h3>Вложения и ссылки</h3>')+(showText?'<label class="personal-label" for="journalText">Мои заметки</label><textarea id="journalText" rows="5" placeholder="Что запомнить, вопросы, мысли...">'+esc(j.text)+'</textarea>':'')+'<label class="personal-label" for="journalLinks">Ссылки</label><textarea id="journalLinks" rows="2" placeholder="https://... (по одной на строку)">'+esc(j.links)+'</textarea><div id="personalLinksList">'+safeLinks(j.links).map(url=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(url)+' ↗</a>').join('')+'</div><div class="personal-file-header"><span>Вложения</span><button id="attachFile" '+(!attachmentDb?'disabled':'')+'>＋ Файл</button><input id="personalFile" type="file" multiple hidden></div><div id="attachmentList">'+attachmentsMarkup(owner)+'</div>'+(showText?'<button id="attachCanvasNote" class="personal-secondary">＋ Заметка на карте</button>':'')+'</'+(showText?'details':'section')+'>';
+ return '<'+(showText?'details':'section')+' class="personal-panel" data-owner="'+esc(owner)+'" '+(showText&&expandedPersonalOwners.has(owner)?'open':'')+'>'+(showText?roadmapText('<summary>✎ Мои заметки и файлы</summary>'):roadmapText('<h3>Вложения и ссылки</h3>'))+(showText?roadmapText('<label class="personal-label" for="journalText">Мои заметки</label><textarea id="journalText" rows="5" placeholder="Что запомнить, вопросы, мысли...">')+esc(j.text)+'</textarea>':'')+roadmapText('<label class="personal-label" for="journalLinks">Ссылки</label><textarea id="journalLinks" rows="2" placeholder="https://... (по одной на строку)">')+esc(j.links)+'</textarea><div id="personalLinksList">'+safeLinks(j.links).map(url=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(url)+' ↗</a>').join('')+roadmapText('</div><div class="personal-file-header"><span>Вложения</span><button id="attachFile" ')+(!attachmentDb?'disabled':'')+roadmapText('>＋ Файл</button><input id="personalFile" type="file" multiple hidden></div><div id="attachmentList">')+attachmentsMarkup(owner)+'</div>'+(showText?roadmapText('<button id="attachCanvasNote" class="personal-secondary">＋ Заметка на карте</button>'):'')+'</'+(showText?'details':'section')+'>';
 }
 function bindPersonalPanel(owner){
  const panel=document.querySelector('.personal-panel');if(!panel)return;
@@ -83,11 +83,11 @@ function bindPersonalPanel(owner){
  $('personalFile').onchange=async e=>{
   const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length)return;
   try{
-   if(!attachmentDb)throw Error('Хранилище не готово');
-   if(window.roadmapCloud?.active()&&files.some(f=>f.size>window.roadmapCloud.maxFileSize))throw Error('Для облака размер одного файла до 10 МБ');
+   if(!attachmentDb)throw Error(roadmapText('Хранилище не готово'));
+   if(window.roadmapCloud?.active()&&files.some(f=>f.size>window.roadmapCloud.maxFileSize))throw Error(roadmapText('Для облака размер одного файла до 10 МБ'));
    const records=files.map(file=>({id:uid(),owner,name:file.name,size:file.size,type:file.type,created:Date.now(),blob:file}));
-   await dbWrite(records);attachments=Array.from(new Map([...attachments,...records].map(f=>[f.id,f])).values());refreshAttachmentList();renderPersonalNodes();toast('Добавлено файлов: '+records.length);
-  }catch(error){toast(error.message?.includes('10 МБ')?error.message:'Не удалось сохранить файл. Проверь подключение и доступное место.',true);}
+   await dbWrite(records);attachments=Array.from(new Map([...attachments,...records].map(f=>[f.id,f])).values());refreshAttachmentList();renderPersonalNodes();toast(roadmapText('Добавлено файлов: ')+records.length);
+  }catch(error){toast(error.message?.includes(roadmapText('10 МБ'))?error.message:roadmapText('Не удалось сохранить файл. Проверь подключение и доступное место.'),true);}
  };
  const attach=$('attachCanvasNote');if(attach)attach.onclick=()=>addPersonalNote(selectedNode);
  bindAttachmentButtons(owner);
@@ -99,9 +99,9 @@ function bindAttachmentButtons(owner){
   const url=URL.createObjectURL(f.blob),a=document.createElement('a');a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
  });
  list.querySelectorAll('[data-remove-file]').forEach(b=>b.onclick=async()=>{
-  const f=attachments.find(item=>item.id===b.dataset.removeFile);if(!f||!confirm('Удалить вложение «'+f.name+'»?'))return;
-  try{await dbWrite([],[f.id]);attachments=attachments.filter(item=>item.id!==f.id);refreshAttachmentList();renderPersonalNodes();toast('Вложение удалено');}
-  catch{toast('Не удалось удалить вложение.',true);}
+  const f=attachments.find(item=>item.id===b.dataset.removeFile);if(!f||!confirm(roadmapText('Удалить вложение «')+f.name+'»?'))return;
+  try{await dbWrite([],[f.id]);attachments=attachments.filter(item=>item.id!==f.id);refreshAttachmentList();renderPersonalNodes();toast(roadmapText('Вложение удалено'));}
+  catch{toast(roadmapText('Не удалось удалить вложение.'),true);}
  });
 }
 function refreshAttachmentList(){
@@ -110,12 +110,12 @@ function refreshAttachmentList(){
 }
 function renderPersonalNav(){
  const root=$('personalNav');if(!root)return;
- root.innerHTML=personal.notes.length?personal.notes.map(n=>'<button class="route personal-route '+(selectedPersonalNote===n.id?'active':'')+'" data-personal-nav="'+esc(n.id)+'"><i class="dot" style="background:'+n.color+'"></i><span>'+esc(n.title||'Без названия')+'</span></button>').join(''):'<p class="personal-empty">Пока нет заметок.</p>';
+ root.innerHTML=personal.notes.length?personal.notes.map(n=>'<button class="route personal-route '+(selectedPersonalNote===n.id?'active':'')+'" data-personal-nav="'+esc(n.id)+'"><i class="dot" style="background:'+n.color+'"></i><span>'+esc(n.title||roadmapText('Без названия'))+'</span></button>').join(''):roadmapText('<p class="personal-empty">Пока нет заметок.</p>');
  root.querySelectorAll('[data-personal-nav]').forEach(b=>b.onclick=()=>{const n=personal.notes.find(note=>note.id===b.dataset.personalNav);if(n){showGraph();selectPersonalNote(n.id);focus(n.x+136,n.y+75,.85);}});
 }
 function renderPersonalNodes(){
  const root=$('personalNodes');if(!root)return;
- root.innerHTML=personal.notes.map(n=>'<article class="node personal-node '+(selectedPersonalNote===n.id?'selected':'')+'" data-personal-id="'+esc(n.id)+'" style="left:'+n.x+'px;top:'+n.y+'px;--note-color:'+n.color+'"><div class="personal-node-head" data-note-move="'+esc(n.id)+'"><span>✎</span><strong>'+esc(n.title||'Без названия')+'</strong><span class="move-grip">⋮⋮</span></div><div class="personal-node-text">'+esc(n.text||'Добавь свой текст…')+'</div><div class="personal-node-foot"><span>'+esc(n.linkedModule&&moduleById[n.linkedModule]?moduleById[n.linkedModule].title:'Личная заметка')+'</span><span>▤ '+ownerFiles('note:'+n.id).length+'</span></div></article>').join('');
+ root.innerHTML=personal.notes.map(n=>'<article class="node personal-node '+(selectedPersonalNote===n.id?'selected':'')+'" data-personal-id="'+esc(n.id)+'" style="left:'+n.x+'px;top:'+n.y+'px;--note-color:'+n.color+'"><div class="personal-node-head" data-note-move="'+esc(n.id)+'"><span>✎</span><strong>'+esc(n.title||roadmapText('Без названия'))+'</strong><span class="move-grip">⋮⋮</span></div><div class="personal-node-text">'+esc(n.text||roadmapText('Добавь свой текст…'))+'</div><div class="personal-node-foot"><span>'+esc(n.linkedModule&&moduleById[n.linkedModule]?moduleById[n.linkedModule].title:roadmapText('Личная заметка'))+'</span><span>▤ '+ownerFiles('note:'+n.id).length+'</span></div></article>').join('');
  root.querySelectorAll('[data-personal-id]').forEach(el=>{
   el.onclick=()=>{if(!noteDragged)selectPersonalNote(el.dataset.personalId);noteDragged=false;};
   el.querySelector('[data-note-move]').addEventListener('pointerdown',startNoteMove);
@@ -156,25 +156,25 @@ function addPersonalNote(linkedModule=null){
   const n=moduleById[linkedModule];nx=n.x+n.width+38;ny=n.y+n.height+25;
  }
  for(let i=0;i<20;i++){if(!personal.notes.some(n=>Math.abs(n.x-nx)<260&&Math.abs(n.y-ny)<145)&&!roadmap.some(n=>nx<n.x+n.width&&nx+272>n.x&&ny<n.y+n.height&&ny+150>n.y))break;ny+=175;}
- const n={id:uid(),title:'Новая заметка',text:'',color:noteColors[0],x:nx,y:ny,linkedModule:linkedModule||null};
+ const n={id:uid(),title:roadmapText('Новая заметка'),text:'',color:noteColors[0],x:nx,y:ny,linkedModule:linkedModule||null};
  personal.notes.push(n);savePersonal();selectPersonalNote(n.id);focus(n.x+136,n.y+75,Math.max(scale,.8));$('personalNoteTitle')?.focus();$('personalNoteTitle')?.select();
 }
 function selectPersonalNote(id){if(!personal.notes.some(n=>n.id===id))return;selectedPersonalNote=id;selectedSkill=null;$('detail').scrollTop=0;refresh();}
 function renderPersonalDetail(){
  const n=personal.notes.find(note=>note.id===selectedPersonalNote);if(!n){selectedPersonalNote=null;return false;}
  const owner='note:'+n.id;
- $('details').innerHTML='<div class="detail-top"><span>Личная нода</span><button id="locatePersonal" class="locate">⌖ На карте</button></div><h2>Заметка</h2><label class="personal-label" for="personalNoteTitle">Заголовок</label><input id="personalNoteTitle" class="personal-input" value="'+esc(n.title)+'" maxlength="160"><label class="personal-label" for="personalNoteText">Текст</label><textarea id="personalNoteText" rows="8" placeholder="Твоя заметка…">'+esc(n.text)+'</textarea><label class="personal-label">Цвет ноды</label><div class="note-colors">'+noteColors.map(c=>'<button style="--swatch:'+c+'" aria-label="Цвет '+c+'" data-note-color="'+c+'" class="'+(n.color===c?'active':'')+'"></button>').join('')+'</div><label class="personal-label" for="noteLink">Привязать к учебной ноде</label><select id="noteLink" class="personal-input"><option value="">Без привязки</option>'+roadmap.map(m=>'<option value="'+m.id+'" '+(n.linkedModule===m.id?'selected':'')+'>'+esc(m.title)+'</option>').join('')+'</select>'+personalPanel(owner,false)+'<button id="deleteNote" class="personal-danger">Удалить личную заметку</button><p class="personal-empty">Учебные ноды защищены. Перетаскивай заметку за верхнюю панель.</p>';
+ $('details').innerHTML=roadmapText('<div class="detail-top"><span>Личная нода</span><button id="locatePersonal" class="locate">⌖ На карте</button></div><h2>Заметка</h2><label class="personal-label" for="personalNoteTitle">Заголовок</label><input id="personalNoteTitle" class="personal-input" value="')+esc(n.title)+roadmapText('" maxlength="160"><label class="personal-label" for="personalNoteText">Текст</label><textarea id="personalNoteText" rows="8" placeholder="Твоя заметка…">')+esc(n.text)+roadmapText('</textarea><label class="personal-label">Цвет ноды</label><div class="note-colors">')+noteColors.map(c=>'<button style="--swatch:'+c+roadmapText('" aria-label="Цвет ')+c+'" data-note-color="'+c+'" class="'+(n.color===c?'active':'')+'"></button>').join('')+roadmapText('</div><label class="personal-label" for="noteLink">Привязать к учебной ноде</label><select id="noteLink" class="personal-input"><option value="">Без привязки</option>')+roadmap.map(m=>'<option value="'+m.id+'" '+(n.linkedModule===m.id?'selected':'')+'>'+esc(m.title)+'</option>').join('')+'</select>'+personalPanel(owner,false)+roadmapText('<button id="deleteNote" class="personal-danger">Удалить личную заметку</button><p class="personal-empty">Учебные ноды защищены. Перетаскивай заметку за верхнюю панель.</p>');
  const update=()=>{n.title=$('personalNoteTitle').value;n.text=$('personalNoteText').value;savePersonal();renderPersonalNodes();renderPersonalNav();};
  $('personalNoteTitle').oninput=update;$('personalNoteText').oninput=update;
  $('details').querySelectorAll('[data-note-color]').forEach(b=>b.onclick=()=>{n.color=b.dataset.noteColor;savePersonal();renderPersonalNodes();renderPersonalNav();$('details').querySelectorAll('[data-note-color]').forEach(a=>a.classList.toggle('active',a.dataset.noteColor===n.color));});
  $('noteLink').onchange=e=>{n.linkedModule=e.target.value||null;savePersonal();renderPersonalNodes();};
  $('locatePersonal').onclick=()=>focus(n.x+136,n.y+75,.85);
  $('deleteNote').onclick=async()=>{
-  if(!confirm('Удалить личную заметку «'+(n.title||'Без названия')+'» и её вложения?'))return;
+  if(!confirm(roadmapText('Удалить личную заметку «')+(n.title||roadmapText('Без названия'))+roadmapText('» и её вложения?')))return;
   try{
    const ids=ownerFiles(owner).map(f=>f.id);if(ids.length)await dbWrite([],ids);
-   attachments=attachments.filter(f=>f.owner!==owner);personal.notes=personal.notes.filter(note=>note.id!==n.id);delete personal.journals[owner];savePersonal();selectedPersonalNote=null;renderPersonalNodes();renderPersonalNav();openModule(n.linkedModule||selectedNode);toast('Заметка удалена');
-  }catch{toast('Не удалось удалить заметку с вложениями.',true);}
+   attachments=attachments.filter(f=>f.owner!==owner);personal.notes=personal.notes.filter(note=>note.id!==n.id);delete personal.journals[owner];savePersonal();selectedPersonalNote=null;renderPersonalNodes();renderPersonalNav();openModule(n.linkedModule||selectedNode);toast(roadmapText('Заметка удалена'));
+  }catch{toast(roadmapText('Не удалось удалить заметку с вложениями.'),true);}
  };
  bindPersonalPanel(owner,false);return true;
 }
@@ -217,7 +217,7 @@ function finishInk(e){
  savePersonal();renderInk();mini();
 }
 function undoDrawing(){
- const action=undoInk.pop();if(!action){toast('Нет действий для отмены');return;}
+ const action=undoInk.pop();if(!action){toast(roadmapText('Нет действий для отмены'));return;}
  if(action.kind==='add')personal.strokes=personal.strokes.filter(s=>s.id!==action.id);
  else personal.strokes.push(...action.strokes);
  savePersonal();renderInk();mini();
@@ -228,7 +228,7 @@ function bindInkControls(){
  $('markerColor').oninput=e=>{inkColor=e.target.value;setInkMode('draw');};
  $('markerWidth').oninput=e=>{inkWidth=+e.target.value;$('markerWidthValue').textContent=inkWidth;};
  $('inkUndo').onclick=undoDrawing;
- $('inkClear').onclick=()=>{if(personal.strokes.length&&confirm('Удалить все линии маркера? Заметки и учебные ноды сохранятся.')){pushUndo({kind:'remove',strokes:[...personal.strokes]});personal.strokes=[];savePersonal();renderInk();mini();}};
+ $('inkClear').onclick=()=>{if(personal.strokes.length&&confirm(roadmapText('Удалить все линии маркера? Заметки и учебные ноды сохранятся.'))){pushUndo({kind:'remove',strokes:[...personal.strokes]});personal.strokes=[];savePersonal();renderInk();mini();}};
  $('inkClose').onclick=()=>setInkMode('off');
  graph.addEventListener('pointerdown',e=>{
   if(inkMode==='off'||e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();

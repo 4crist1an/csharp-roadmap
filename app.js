@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-const labels=['Не изучал','Повторить','Изучаю','На практике','Освоено'];
+const labels=[roadmapText('Не изучал'),roadmapText('Повторить'),roadmapText('Изучаю'),roadmapText('На практике'),roadmapText('Освоено')];
 const colors=['#85868f','#e3ad65','#80b9e8','#b9a2e8','#79cda0'];
 const byId=Object.fromEntries(skills.map(s=>[s.id,s]));
 const bySection=Object.fromEntries(sections.map(s=>[s[0],s]));
@@ -25,10 +25,10 @@ function requirements(n){
 }
 function readiness(n){
  const r=requirements(n);
- if(mastered(n))return {label:'Освоено',color:colors[4]};
- if(learned(n))return {label:'На практике',color:colors[4]};
- if(r.ready)return {label:r.total?'Можно продолжать':'Можно начать',color:'#91d2a7'};
- return {label:'Входы '+r.done+'/'+r.total+' · ещё '+(r.total-r.done),color:'#c3a16f'};
+ if(mastered(n))return {label:roadmapText('Освоено'),color:colors[4]};
+ if(learned(n))return {label:roadmapText('На практике'),color:colors[4]};
+ if(r.ready)return {label:r.total?roadmapText('Можно продолжать'):roadmapText('Можно начать'),color:'#91d2a7'};
+ return {label:roadmapText('Входы ')+r.done+'/'+r.total+roadmapText(' · ещё ')+(r.total-r.done),color:'#c3a16f'};
 }
 function pointOn(n,side,fraction=.5){
  if(side==='left')return {x:n.x,y:n.y+n.height*fraction};
@@ -100,7 +100,7 @@ function renderGraph(){
  layout();
  const independent=roadmap.filter(n=>['tools','terminal','devops','diagnostics','workflow','apiTools'].includes(n.section));
  const minX=Math.min(...independent.map(n=>n.x))-40,minY=Math.min(...independent.map(n=>n.y))-60,maxX=Math.max(...independent.map(n=>n.x+n.width))+40,maxY=Math.max(...independent.map(n=>n.y+n.height))+40;
- $('groups').innerHTML='<div class="forest-zone" style="left:'+minX+'px;top:'+minY+'px;width:'+(maxX-minX)+'px;height:'+(maxY-minY)+'px"><strong>Самостоятельные инструменты</strong><small>Можно изучать параллельно с основной картой</small></div>';
+ $('groups').innerHTML='<div class="forest-zone" style="left:'+minX+'px;top:'+minY+'px;width:'+(maxX-minX)+'px;height:'+(maxY-minY)+roadmapText('px"><strong>Самостоятельные инструменты</strong><small>Можно изучать параллельно с основной картой</small></div>');
  const defs='<defs>'+sections.map(([id,,color])=>'<marker id="arrow-'+id+'" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M 0 1 L 10 6 L 0 11" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></marker>').join('')+'</defs>';
  $('edges').innerHTML=defs+links.map(e=>{
   const section=moduleById[e.to].section,color=bySection[section][2];
@@ -108,7 +108,7 @@ function renderGraph(){
  }).join('');
  $('nodes').innerHTML=roadmap.map(n=>{
   const c=bySection[n.section][2],r=requirements(n),remote=links.filter(e=>e.to===n.id&&!e.visible),extra=remote.length;
-  return '<article class="node study-node '+(n.kind==='exercise'?'exercise-node':'')+'" data-module="'+n.id+'" style="left:'+n.x+'px;top:'+n.y+'px;width:'+n.width+'px;height:'+n.height+'px;--accent:'+c+'"><button class="module-head" data-open="'+n.id+'"><span class="dot" style="background:'+c+'"></span><span>'+esc(n.title)+'</span></button><div class="module-readiness"><span class="ready-label"></span><span class="module-count"></span></div><div class="topic-rows">'+n.topics.map(id=>'<button class="topic-row" data-topic="'+id+'"><i class="dot"></i><span>'+esc(byId[id].title)+'</span><span class="topic-status"></span></button>').join('')+'</div><div class="module-footer" title="'+esc(remote.map(e=>moduleById[e.from].title).join(', '))+'">'+(r.total>1?'Все входы: ':r.total===1?'Вход: ':'Без предпосылок')+(r.total?r.total:'')+(n.alternatives?.length?' · 1 вариант':'')+(extra?' · +'+extra+' в других ветках':'')+'</div></article>';
+  return '<article class="node study-node '+(n.kind==='exercise'?'exercise-node':'')+'" data-module="'+n.id+'" style="left:'+n.x+'px;top:'+n.y+'px;width:'+n.width+'px;height:'+n.height+'px;--accent:'+c+'"><button class="module-head" data-open="'+n.id+'"><span class="dot" style="background:'+c+'"></span><span>'+esc(n.title)+'</span></button><div class="module-readiness"><span class="ready-label"></span><span class="module-count"></span></div><div class="topic-rows">'+n.topics.map(id=>'<button class="topic-row" data-topic="'+id+'"><i class="dot"></i><span>'+esc(byId[id].title)+'</span><span class="topic-status"></span></button>').join('')+'</div><div class="module-footer" title="'+esc(remote.map(e=>moduleById[e.from].title).join(', '))+'">'+(r.total>1?roadmapText('Все входы: '):r.total===1?roadmapText('Вход: '):roadmapText('Без предпосылок'))+(r.total?r.total:'')+(n.alternatives?.length?roadmapText(' · 1 вариант'):'')+(extra?' · +'+extra+roadmapText(' в других ветках'):'')+'</div></article>';
  }).join('');
  $('nodes').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openModule(b.dataset.open));
  $('nodes').querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>openSkill(b.dataset.topic));
@@ -128,9 +128,9 @@ function skillMatches(s){
 }
 function refresh(){
  const all=skills.length,done=skills.filter(s=>status(s)===4).length;
- $('progressText').textContent=done+' / '+all+' освоено · '+Math.round(done/all*100)+'%';
+ $('progressText').textContent=done+' / '+all+roadmapText(' освоено · ')+Math.round(done/all*100)+'%';
  $('progressFill').style.width=done/all*100+'%';
- $('routes').innerHTML=[['all','Вся карта','#a8a9b5'],...sections].map(([id,title,c])=>'<button class="route '+(route===id?'active':'')+'" data-route="'+id+'"><i class="dot" style="background:'+c+'"></i>'+esc(title)+'<span class="count">'+roadmap.filter(n=>id==='all'||n.section===id).length+'</span></button>').join('');
+ $('routes').innerHTML=[['all',roadmapText('Вся карта'),'#a8a9b5'],...sections].map(([id,title,c])=>'<button class="route '+(route===id?'active':'')+'" data-route="'+id+'"><i class="dot" style="background:'+c+'"></i>'+esc(title)+'<span class="count">'+roadmap.filter(n=>id==='all'||n.section===id).length+'</span></button>').join('');
  $('routes').querySelectorAll('button').forEach(b=>b.onclick=()=>setRoute(b.dataset.route));
  const related=relatedNodes(route);
  document.querySelectorAll('.study-node').forEach(el=>{
@@ -140,7 +140,7 @@ function refresh(){
   el.classList.toggle('ready-node',requirements(n).ready&&!learned(n));
   el.classList.toggle('learned-node',learned(n));
   el.querySelector('.ready-label').textContent=r.label;el.querySelector('.ready-label').style.color=r.color;
-  el.querySelector('.module-count').textContent=n.kind==='choice'?(mastered(n)?'1/1':'0/1')+' · выбор':n.topics.filter(id=>status(byId[id])===4).length+'/'+n.topics.length;
+  el.querySelector('.module-count').textContent=n.kind==='choice'?(mastered(n)?'1/1':'0/1')+roadmapText(' · выбор'):n.topics.filter(id=>status(byId[id])===4).length+'/'+n.topics.length;
   el.querySelectorAll('[data-topic]').forEach(b=>{
    const s=byId[b.dataset.topic],v=status(s);
    b.classList.toggle('active',s.id===selectedSkill);
@@ -154,14 +154,14 @@ function refresh(){
   p.classList.toggle('active-edge',active);
  });
  const visible=skills.filter(skillMatches),q=$('search').value.toLowerCase().trim(),personalMatches=$('filter').value==='all'?personal.notes.filter(n=>!q||[n.title,n.text].some(t=>t.toLowerCase().includes(q))):[];
- $('listView').innerHTML=visible.length?visible.map(s=>'<button class="list-row" data-list-skill="'+s.id+'"><i class="dot" style="background:'+bySection[s.section][2]+'"></i>'+esc(s.title)+'<span class="badge">'+esc(s.version)+'</span><span class="status" style="color:'+colors[status(s)]+'">'+labels[status(s)]+'</span></button>').join('') : (personalMatches.length?'':'<div class="empty">Навыки не найдены</div>');
- if(personalMatches.length){$('listView').insertAdjacentHTML('afterbegin',personalMatches.map(n=>'<button class="list-row" data-list-note="'+esc(n.id)+'"><i class="dot" style="background:'+n.color+'"></i>'+esc(n.title||'Без названия')+'<span class="badge">Личная заметка</span></button>').join(''));}
+ $('listView').innerHTML=visible.length?visible.map(s=>'<button class="list-row" data-list-skill="'+s.id+'"><i class="dot" style="background:'+bySection[s.section][2]+'"></i>'+esc(s.title)+'<span class="badge">'+esc(s.version)+'</span><span class="status" style="color:'+colors[status(s)]+'">'+labels[status(s)]+'</span></button>').join('') : (personalMatches.length?'':roadmapText('<div class="empty">Навыки не найдены</div>'));
+ if(personalMatches.length){$('listView').insertAdjacentHTML('afterbegin',personalMatches.map(n=>'<button class="list-row" data-list-note="'+esc(n.id)+'"><i class="dot" style="background:'+n.color+'"></i>'+esc(n.title||roadmapText('Без названия'))+roadmapText('<span class="badge">Личная заметка</span></button>')).join(''));}
  $('listView').querySelectorAll('[data-list-skill]').forEach(b=>b.onclick=()=>{openSkill(b.dataset.listSkill);showGraph();focusNode(selectedNode)});
  $('listView').querySelectorAll('[data-list-note]').forEach(b=>b.onclick=()=>{const n=personal.notes.find(note=>note.id===b.dataset.listNote);if(n){showGraph();selectPersonalNote(n.id);focus(n.x+136,n.y+75,.85);}});
  $('challengeJump').hidden=route==='all';
  detail();renderPersonalNodes();renderPersonalNav();transform();
 }
-function showGraph(){listMode=false;$('listView').hidden=true;$('listToggle').textContent='☷ Список';}
+function showGraph(){listMode=false;$('listView').hidden=true;$('listToggle').textContent=roadmapText('☷ Список');}
 function openModule(id){selectedPersonalNote=null;selectedNode=id;selectedSkill=null;$('detail').scrollTop=0;refresh();}
 function openSkill(id){selectedPersonalNote=null;selectedSkill=id;selectedNode=skillModule[id];$('detail').scrollTop=0;refresh();}
 function setRoute(id){
@@ -176,7 +176,7 @@ function prereqButton(id,isChoice=false){
 }
 function moduleContext(n){
  const r=requirements(n),next=roadmap.filter(other=>other.prerequisites.includes(n.id)||other.alternatives?.includes(n.id));
- return '<div class="module-context"><div class="meta"><span class="badge" style="color:'+bySection[n.section][2]+'">'+esc(bySection[n.section][1])+'</span><span class="badge">'+(n.kind==='exercise'?'Практический проект':n.kind==='choice'?'Выбери одну тему':'Учебная нода')+'</span></div><h3>Перед этой нодой</h3>'+(n.prerequisites.length?'<p class="small-note">Нужны все перечисленные ноды.</p><div class="requirements">'+n.prerequisites.map(id=>prereqButton(id)).join('')+'</div>':'<p class="small-note">'+(n.alternatives?.length?'Выбери вариант ниже.':'Можно начать самостоятельно.')+'</p>')+(n.alternatives?.length?'<p class="small-note">Выбери одну из этих нод:</p><div class="requirements">'+n.alternatives.map(id=>prereqButton(id,true)).join('')+'</div>':'')+'<div class="ready-summary" style="color:'+readiness(n).color+'">'+readiness(n).label+(r.ready&&r.total?' · выполнено '+r.done+'/'+r.total:'')+'</div><h3>Темы этой ноды</h3>'+(n.kind==='choice'?'<p class="small-note">Достаточно выбрать и изучить один UI-фреймворк.</p>':'')+'<div class="requirements">'+n.topics.map(id=>'<button class="requirement" data-skill-detail="'+id+'"><i class="dot" style="background:'+colors[status(byId[id])]+'"></i><span>'+esc(byId[id].title)+'</span><small>'+labels[status(byId[id])]+'</small></button>').join('')+'</div><h3>Следующие ноды</h3>'+(next.length?'<p class="small-note">Выбери любое направление. Для каждой ноды проверь её входы.</p><div class="requirements">'+next.map(o=>'<button class="requirement" data-module-detail="'+o.id+'"><span>→</span><span>'+esc(o.title)+'</span></button>').join('')+'</div>':'<p class="small-note">Конец этой ветки.</p>')+'</div>';
+ return '<div class="module-context"><div class="meta"><span class="badge" style="color:'+bySection[n.section][2]+'">'+esc(bySection[n.section][1])+'</span><span class="badge">'+(n.kind==='exercise'?roadmapText('Практический проект'):n.kind==='choice'?roadmapText('Выбери одну тему'):roadmapText('Учебная нода'))+roadmapText('</span></div><h3>Перед этой нодой</h3>')+(n.prerequisites.length?roadmapText('<p class="small-note">Нужны все перечисленные ноды.</p><div class="requirements">')+n.prerequisites.map(id=>prereqButton(id)).join('')+'</div>':'<p class="small-note">'+(n.alternatives?.length?roadmapText('Выбери вариант ниже.'):roadmapText('Можно начать самостоятельно.'))+'</p>')+(n.alternatives?.length?roadmapText('<p class="small-note">Выбери одну из этих нод:</p><div class="requirements">')+n.alternatives.map(id=>prereqButton(id,true)).join('')+'</div>':'')+'<div class="ready-summary" style="color:'+readiness(n).color+'">'+readiness(n).label+(r.ready&&r.total?roadmapText(' · выполнено ')+r.done+'/'+r.total:'')+roadmapText('</div><h3>Темы этой ноды</h3>')+(n.kind==='choice'?roadmapText('<p class="small-note">Достаточно выбрать и изучить один UI-фреймворк.</p>'):'')+'<div class="requirements">'+n.topics.map(id=>'<button class="requirement" data-skill-detail="'+id+'"><i class="dot" style="background:'+colors[status(byId[id])]+'"></i><span>'+esc(byId[id].title)+'</span><small>'+labels[status(byId[id])]+'</small></button>').join('')+roadmapText('</div><h3>Следующие ноды</h3>')+(next.length?roadmapText('<p class="small-note">Выбери любое направление. Для каждой ноды проверь её входы.</p><div class="requirements">')+next.map(o=>'<button class="requirement" data-module-detail="'+o.id+'"><span>→</span><span>'+esc(o.title)+'</span></button>').join('')+'</div>':roadmapText('<p class="small-note">Конец этой ветки.</p>'))+'</div>';
 }
 function codeBlock(text){return '<pre class="learning-code"><code>'+esc(text)+'</code></pre>';}
 function bulletList(items){return '<ul class="learning-list">'+items.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';}
@@ -187,26 +187,26 @@ function checkedItems(id){
 function examProgress(id){return checkedItems(id).length+'/'+examSpecs[id].acceptance.length;}
 function examCard(s){
  const spec=examSpecs[s.id];
- return '<section class="exam-card"><div class="exam-eyebrow">Техническое задание</div><p>'+esc(spec.scenario)+'</p><div class="exam-card-meta"><span>'+spec.requirements.length+' требований</span><span id="examCardProgress">✓ '+examProgress(s.id)+'</span></div><button class="exam-open" data-exam="'+s.id+'">Открыть полное ТЗ →</button></section>';
+ return roadmapText('<section class="exam-card"><div class="exam-eyebrow">Техническое задание</div><p>')+esc(spec.scenario)+'</p><div class="exam-card-meta"><span>'+spec.requirements.length+roadmapText(' требований</span><span id="examCardProgress">✓ ')+examProgress(s.id)+'</span></div><button class="exam-open" data-exam="'+s.id+roadmapText('">Открыть полное ТЗ →</button></section>');
 }
 function noteMarkup(s){
  const note=skillNotes[s.id];if(!note)return '';
- return '<h3>Что нужно понимать</h3>'+bulletList(note.focus)+'<h3>Пример</h3>'+codeBlock(note.example)+'<h3>Самопроверка</h3><div class="self-check"><p>'+esc(note.question)+'</p><details><summary>Показать ответ</summary><p>'+esc(note.answer)+'</p></details></div>';
+ return roadmapText('<h3>Что нужно понимать</h3>')+bulletList(note.focus)+roadmapText('<h3>Пример</h3>')+codeBlock(note.example)+roadmapText('<h3>Самопроверка</h3><div class="self-check"><p>')+esc(note.question)+roadmapText('</p><details><summary>Показать ответ</summary><p>')+esc(note.answer)+'</p></details></div>';
 }
 function examMarkdown(id){
  const spec=examSpecs[id],s=byId[id],list=items=>items.map(t=>'- '+t).join('\n');
- return ['# '+s.title,'## Сценарий',spec.scenario,'## Исходные условия',spec.setup,'## Требования',list(spec.requirements),...(spec.starter?['## Исходный код','~~~csharp\n'+spec.starter+'\n~~~']:[]),'## Пример входа и результата','~~~text\n'+spec.example+'\n~~~','## Критерии сдачи',spec.acceptance.map((t,i)=>'- ['+(checkedItems(id).includes(i)?'x':' ')+'] '+t).join('\n'),'## Что сдать',spec.deliverables,...(spec.bonus?['## Дополнительно',spec.bonus]:[])].join('\n\n');
+ return ['# '+s.title,roadmapText('## Сценарий'),spec.scenario,roadmapText('## Исходные условия'),spec.setup,roadmapText('## Требования'),list(spec.requirements),...(spec.starter?[roadmapText('## Исходный код'),'~~~csharp\n'+spec.starter+'\n~~~']:[]),roadmapText('## Пример входа и результата'),'~~~text\n'+spec.example+'\n~~~',roadmapText('## Критерии сдачи'),spec.acceptance.map((t,i)=>'- ['+(checkedItems(id).includes(i)?'x':' ')+'] '+t).join('\n'),roadmapText('## Что сдать'),spec.deliverables,...(spec.bonus?[roadmapText('## Дополнительно'),spec.bonus]:[])].join('\n\n');
 }
 function updateExamProgress(id){
  const count=checkedItems(id).length,total=examSpecs[id].acceptance.length;
- const progress=$('examCompletion');if(progress)progress.textContent=count+' / '+total+' критериев выполнено';
+ const progress=$('examCompletion');if(progress)progress.textContent=count+' / '+total+roadmapText(' критериев выполнено');
  const bar=$('examProgressBar');if(bar)bar.style.width=count/total*100+'%';
  const card=$('examCardProgress');if(card&&selectedSkill===id)card.textContent='✓ '+count+'/'+total;
 }
 function openExam(id){
  const spec=examSpecs[id];if(!spec)return;
  currentExam=id;$('examTitle').textContent=byId[id].title;
- $('examBody').innerHTML='<section class="exam-section"><h3>Цель проекта</h3><p>'+esc(spec.scenario)+'</p></section><section class="exam-section"><h3>Исходные условия</h3><p>'+esc(spec.setup)+'</p></section><section class="exam-section"><h3>Функциональные и технические требования</h3><ol class="exam-requirements">'+spec.requirements.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol></section>'+(spec.starter?'<section class="exam-section"><h3>Исходный код для рефакторинга</h3>'+codeBlock(spec.starter)+'</section>':'')+'<section class="exam-section"><h3>Пример сценария и ожидаемого результата</h3>'+codeBlock(spec.example)+'</section><section class="exam-section"><h3>Критерии сдачи</h3><div class="exam-completion"><span id="examCompletion"></span><div class="track"><i id="examProgressBar"></i></div></div><div class="exam-checks">'+spec.acceptance.map((t,i)=>'<label class="exam-check"><input type="checkbox" data-exam-check="'+i+'" '+(checkedItems(id).includes(i)?'checked':'')+'><span>'+esc(t)+'</span></label>').join('')+'</div></section><section class="exam-section"><h3>Что сдать</h3><p>'+esc(spec.deliverables)+'</p></section>'+(spec.bonus?'<section class="exam-section exam-bonus"><h3>Дополнительная сложность</h3><p>'+esc(spec.bonus)+'</p></section>':'');
+ $('examBody').innerHTML=roadmapText('<section class="exam-section"><h3>Цель проекта</h3><p>')+esc(spec.scenario)+roadmapText('</p></section><section class="exam-section"><h3>Исходные условия</h3><p>')+esc(spec.setup)+roadmapText('</p></section><section class="exam-section"><h3>Функциональные и технические требования</h3><ol class="exam-requirements">')+spec.requirements.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ol></section>'+(spec.starter?roadmapText('<section class="exam-section"><h3>Исходный код для рефакторинга</h3>')+codeBlock(spec.starter)+'</section>':'')+roadmapText('<section class="exam-section"><h3>Пример сценария и ожидаемого результата</h3>')+codeBlock(spec.example)+roadmapText('</section><section class="exam-section"><h3>Критерии сдачи</h3><div class="exam-completion"><span id="examCompletion"></span><div class="track"><i id="examProgressBar"></i></div></div><div class="exam-checks">')+spec.acceptance.map((t,i)=>'<label class="exam-check"><input type="checkbox" data-exam-check="'+i+'" '+(checkedItems(id).includes(i)?'checked':'')+'><span>'+esc(t)+'</span></label>').join('')+roadmapText('</div></section><section class="exam-section"><h3>Что сдать</h3><p>')+esc(spec.deliverables)+'</p></section>'+(spec.bonus?roadmapText('<section class="exam-section exam-bonus"><h3>Дополнительная сложность</h3><p>')+esc(spec.bonus)+'</p></section>':'');
  $('examBody').querySelectorAll('[data-exam-check]').forEach(input=>input.onchange=()=>{
   const i=+input.dataset.examCheck,values=new Set(checkedItems(id));input.checked?values.add(i):values.delete(i);examChecks[id]=[...values];save();updateExamProgress(id);
  });
@@ -219,11 +219,11 @@ $('examDownload').onclick=()=>{if(!currentExam)return;const url=URL.createObject
 function detail(){
  if(selectedPersonalNote&&renderPersonalDetail())return;
  const n=moduleById[selectedNode],s=selectedSkill?byId[selectedSkill]:null,c=bySection[n.section][2];
- let html='<div class="detail-top"><span>'+(s?'Навык':'Учебная нода')+'</span><button class="locate" id="locateNode">⌖ На карте</button></div>';
+ let html='<div class="detail-top"><span>'+(s?roadmapText('Навык'):roadmapText('Учебная нода'))+roadmapText('</span><button class="locate" id="locateNode">⌖ На карте</button></div>');
  if(!s){
-  html+='<h2>'+esc(n.title)+'</h2>'+n.topics.filter(id=>examSpecs[id]).map(id=>'<div class="exam-card"><b>'+esc(byId[id].title)+'</b><p>'+esc(examSpecs[id].scenario)+'</p><button class="exam-open" data-exam="'+id+'">Открыть ТЗ · '+examProgress(id)+' →</button></div>').join('')+moduleContext(n);
+  html+='<h2>'+esc(n.title)+'</h2>'+n.topics.filter(id=>examSpecs[id]).map(id=>'<div class="exam-card"><b>'+esc(byId[id].title)+'</b><p>'+esc(examSpecs[id].scenario)+'</p><button class="exam-open" data-exam="'+id+roadmapText('">Открыть ТЗ · ')+examProgress(id)+' →</button></div>').join('')+moduleContext(n);
  }else{
-  html+='<button class="back-module" id="backModule">← '+esc(n.title)+'</button><h2>'+esc(s.title)+'</h2><div class="meta"><span class="badge" style="color:'+c+'">'+esc(bySection[s.section][1])+'</span><span class="badge">'+esc(s.version)+'</span><span class="badge">'+['','Базовый','Средний','Сложный'][s.level]+'</span>'+(s.course?'<span class="badge">'+(localReview?'Повторение курса':'Курс SimpleCode')+'</span>':'')+'</div>'+(examSpecs[s.id]?examCard(s):'')+'<h3>О чём навык</h3><p>'+esc(s.desc)+'</p><h3>Мой прогресс</h3><div class="states">'+labels.map((l,i)=>'<button class="state '+(status(s)===i?'active':'')+'" data-status="'+i+'" style="--status:'+colors[i]+'"><i class="dot"></i>'+l+(status(s)===i?' ✓':'')+'</button>').join('')+'</div>'+(examSpecs[s.id]?'':noteMarkup(s)+'<h3>Что попробовать</h3><p>'+esc(s.practice)+'</p>')+'<h3>Материалы</h3><div class="materials"><a href="'+esc(s.url)+'" target="_blank" rel="noopener">Документация / руководство ↗</a>'+(s.course?'<a href="'+playlist+'" target="_blank" rel="noopener">Курс SimpleCode ↗</a>':'')+'<a href="https://metanit.com/sharp/tutorial/" target="_blank" rel="noopener">METANIT · справочник C# ↗</a><a href="'+C+'whats-new/" target="_blank" rel="noopener">История версий C# ↗</a></div><h3>Предпосылки навыка</h3><div class="requirements">'+(s.parents.length?s.parents.map(id=>'<button class="requirement" data-skill-detail="'+id+'"><span style="color:'+colors[status(byId[id])]+'">●</span><span>'+esc(byId[id].title)+'</span></button>').join(''):'<p class="small-note">Можно изучать самостоятельно.</p>')+'</div>'+moduleContext(n);
+  html+='<button class="back-module" id="backModule">← '+esc(n.title)+'</button><h2>'+esc(s.title)+'</h2><div class="meta"><span class="badge" style="color:'+c+'">'+esc(bySection[s.section][1])+'</span><span class="badge">'+esc(s.version)+'</span><span class="badge">'+['',roadmapText('Базовый'),roadmapText('Средний'),roadmapText('Сложный')][s.level]+'</span>'+(s.course?'<span class="badge">'+(localReview?roadmapText('Повторение курса'):roadmapText('Курс SimpleCode'))+'</span>':'')+'</div>'+(examSpecs[s.id]?examCard(s):'')+roadmapText('<h3>О чём навык</h3><p>')+esc(s.desc)+roadmapText('</p><h3>Мой прогресс</h3><div class="states">')+labels.map((l,i)=>'<button class="state '+(status(s)===i?'active':'')+'" data-status="'+i+'" style="--status:'+colors[i]+'"><i class="dot"></i>'+l+(status(s)===i?' ✓':'')+'</button>').join('')+'</div>'+(examSpecs[s.id]?'':noteMarkup(s)+roadmapText('<h3>Что попробовать</h3><p>')+esc(s.practice)+'</p>')+roadmapText('<h3>Материалы</h3><div class="materials"><a href="')+esc(s.url)+roadmapText('" target="_blank" rel="noopener">Документация / руководство ↗</a>')+(s.course?'<a href="'+playlist+roadmapText('" target="_blank" rel="noopener">Курс SimpleCode ↗</a>'):'')+roadmapText('<a href="https://metanit.com/sharp/tutorial/" target="_blank" rel="noopener">METANIT · справочник C# ↗</a><a href="')+C+roadmapText('whats-new/" target="_blank" rel="noopener">История версий C# ↗</a></div><h3>Предпосылки навыка</h3><div class="requirements">')+(s.parents.length?s.parents.map(id=>'<button class="requirement" data-skill-detail="'+id+'"><span style="color:'+colors[status(byId[id])]+'">●</span><span>'+esc(byId[id].title)+'</span></button>').join(''):roadmapText('<p class="small-note">Можно изучать самостоятельно.</p>'))+'</div>'+moduleContext(n);
  }
  const owner=s?'skill:'+s.id:'module:'+n.id;
  $('details').innerHTML=html.replace('</h2>','</h2>'+personalPanel(owner));
@@ -259,12 +259,12 @@ graph.addEventListener('wheel',e=>{e.preventDefault();const r=graph.getBoundingC
 $('plus').onclick=()=>zoom(scale*1.25);$('minus').onclick=()=>zoom(scale/1.25);$('fit').onclick=()=>setRoute('all');
 $('home').onclick=()=>{route='all';$('search').value='';$('filter').value='all';showGraph();openModule('m-start');focusNode('m-start')};
 $('challengeJump').onclick=()=>{const n=roadmap.find(n=>n.topics.includes('challenge-'+route));if(n){openModule(n.id);focusNode(n.id)}};
-function showList(on){listMode=on;$('listView').hidden=!on;$('listToggle').textContent=on?'⌘ Граф':'☷ Список'}
-$('search').oninput=()=>{showList(Boolean($('search').value.trim()));refresh()};$('filter').onchange=()=>{showList($('filter').value!=='all');refresh()};$('listToggle').onclick=()=>showList(!listMode);$('linksToggle').onclick=()=>{showAllLinks=!showAllLinks;$('linksToggle').textContent=showAllLinks?'↝ Связи ноды ✓':'↝ Связи ноды';refresh()};$('readyToggle').onclick=()=>{$('search').value='';$('filter').value='ready';showList(true);refresh()};
+function showList(on){listMode=on;$('listView').hidden=!on;$('listToggle').textContent=on?roadmapText('⌘ Граф'):roadmapText('☷ Список')}
+$('search').oninput=()=>{showList(Boolean($('search').value.trim()));refresh()};$('filter').onchange=()=>{showList($('filter').value!=='all');refresh()};$('listToggle').onclick=()=>showList(!listMode);$('linksToggle').onclick=()=>{showAllLinks=!showAllLinks;$('linksToggle').textContent=showAllLinks?roadmapText('↝ Связи ноды ✓'):roadmapText('↝ Связи ноды');refresh()};$('readyToggle').onclick=()=>{$('search').value='';$('filter').value='ready';showList(true);refresh()};
 $('mini').onclick=e=>{const r=e.target.getBoundingClientRect(),c=e.target,b=personalExtent(),f=Math.min(c.width/b.w,c.height/b.h),ox=(c.width-b.w*f)/2,oy=(c.height-b.h*f)/2;focus(b.minX+(e.clientX-r.left-ox)/f,b.minY+(e.clientY-r.top-oy)/f,scale)};
-$('export').onclick=async()=>{try{await personalReady;await window.roadmapCloud?.waitFiles?.();const extra=await personalBackup();const blob=new Blob([JSON.stringify({version:2,progress:Object.fromEntries(skills.map(s=>[s.id,status(s)])),examChecks,...extra},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='csharp-roadmap-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('Резервная копия готова');}catch{toast('Не удалось создать резервную копию.',true)}};
+$('export').onclick=async()=>{try{await personalReady;await window.roadmapCloud?.waitFiles?.();const extra=await personalBackup();const blob=new Blob([JSON.stringify({version:2,progress:Object.fromEntries(skills.map(s=>[s.id,status(s)])),examChecks,...extra},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='csharp-roadmap-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);toast(roadmapText('Резервная копия готова'));}catch{toast(roadmapText('Не удалось создать резервную копию.'),true)}};
 $('import').onclick=()=>$('file').click();
-$('file').onchange=async e=>{try{await personalReady;const data=JSON.parse(await e.target.files[0].text());if(!data.progress||typeof data.progress!=='object')throw Error();await mergePersonalBackup(data);for(const [id,value] of Object.entries(data.progress))if(byId[id]&&Number.isInteger(value)&&value>=0&&value<=4)saved[id]=value;if(data.examChecks&&typeof data.examChecks==='object')for(const [id,value] of Object.entries(data.examChecks))if(examSpecs[id]&&Array.isArray(value))examChecks[id]=value.filter(i=>Number.isInteger(i)&&i>=0&&i<examSpecs[id].acceptance.length);save();refresh();toast('Резервная копия импортирована')}catch(error){toast(error.message?.includes('10 МБ')?error.message:'Не удалось импортировать резервную копию.',true)}e.target.value=''};
+$('file').onchange=async e=>{try{await personalReady;const data=JSON.parse(await e.target.files[0].text());if(!data.progress||typeof data.progress!=='object')throw Error();await mergePersonalBackup(data);for(const [id,value] of Object.entries(data.progress))if(byId[id]&&Number.isInteger(value)&&value>=0&&value<=4)saved[id]=value;if(data.examChecks&&typeof data.examChecks==='object')for(const [id,value] of Object.entries(data.examChecks))if(examSpecs[id]&&Array.isArray(value))examChecks[id]=value.filter(i=>Number.isInteger(i)&&i>=0&&i<examSpecs[id].acceptance.length);save();refresh();toast(roadmapText('Резервная копия импортирована'))}catch(error){toast(error.message?.includes(roadmapText('10 МБ'))?error.message:roadmapText('Не удалось импортировать резервную копию.'),true)}e.target.value=''};
 $('examDialog').addEventListener('close',refresh);
 window.addEventListener('resize',transform);
 personal=normalizePersonal(personal);
