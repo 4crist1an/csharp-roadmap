@@ -1,0 +1,7 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {"collectionGroup":"items","fieldPath":"value","indexes":[]},
+    {"collectionGroup":"chunks","fieldPath":"content","indexes":[]}
+  ]
+}

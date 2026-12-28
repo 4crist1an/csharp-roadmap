@@ -1,0 +1,46 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owns(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function validItem() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['kind','id','value','updatedAt']) &&
+        d.kind in ['progress','exam','note','journal','stroke'] &&
+        d.id is string && d.id.size() <= 300 &&
+        d.value is string && d.value.size() <= 700000 &&
+        d.updatedAt == request.time;
+    }
+    function validFile() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['owner','name','size','type','created','rev','count','updatedAt']) &&
+        d.owner is string && d.owner.size() <= 300 &&
+        d.name is string && d.name.size() <= 512 &&
+        d.type is string && d.type.size() <= 256 &&
+        d.size is int && d.size >= 0 && d.size <= 10485760 &&
+        d.created is number && d.rev is string && d.rev.size() <= 100 &&
+        d.count is int && d.count >= 1 && d.count <= 64 &&
+        d.updatedAt == request.time;
+    }
+    function validChunk() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['content','index','rev']) &&
+        d.content is string && d.content.size() <= 270000 &&
+        d.index is int && d.index >= 0 && d.index < 64 &&
+        d.rev is string && d.rev.size() <= 100;
+    }
+    match /users/{uid}/items/{itemId} {
+      allow read, delete: if owns(uid);
+      allow create, update: if owns(uid) && validItem();
+    }
+    match /users/{uid}/files/{fileId} {
+      allow read, delete: if owns(uid);
+      allow create, update: if owns(uid) && validFile();
+      match /chunks/{chunkId} {
+        allow read, delete: if owns(uid);
+        allow create, update: if owns(uid) && validChunk();
+      }
+    }
+  }
+}

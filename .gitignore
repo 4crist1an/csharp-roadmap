@@ -1,0 +1,8 @@
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+*.local
+*.backup.json
+csharp-roadmap-backup.json
+csharp-progress.json
+.env*
